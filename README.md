@@ -3,6 +3,7 @@
 A BepInEx 5 plugin with two inventory quality-of-life changes:
 
 - **Stacking**: items that normally take one slot each (gravestones, fences, sculptures, body parts, organs, and so on) stack up to 99.
+- **Big carried items don't stack**: logs, stone, marble and anything else you carry overhead stay single, because the game moves them one at a time.
   Tools, weapons, armour and anything that holds contents (bags, crates, whole bodies, souls, zombie workers) are left alone.
 - **Graves don't wear**: gravestones, fences and sculptures never lose durability, including ones already on graves.
 - **Destroy all**: right-click an item in your inventory and pick **Destroy all (N)** to remove every one of that item, bags included, after one confirmation.

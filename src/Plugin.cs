@@ -49,6 +49,7 @@ namespace GKStacker
                     if (Stackable(d)) { d.stack_count = CfgStack.Value; Patched.Add(d.id); }
                 Log.LogInfo("GK Stacker: " + Patched.Count + " items now stack to " + CfgStack.Value + ".");
             }
+            RepairStockpiles();
 
             // items picked up before the mod (or before a stack existed) sit in separate slots: merge them when the inventory opens
             // merge the moment any window opens (the inventory lives in the character window), and every few seconds while playing
@@ -77,6 +78,7 @@ namespace GKStacker
         static bool Stackable(ItemDefinition d)
         {
             if (d == null || d.stack_count != 1 || d.not_used || string.IsNullOrEmpty(d.id)) return false;
+            if (d.is_big) return false; // logs, stone, marble: carried overhead one at a time, the game hands over the whole entry
             int t = (int)d.type;
             if (IsGrave(d)) return CfgNoWear.Value;   // grave parts stack once they no longer wear down
             if (d.has_durability || d.is_bag || d.is_crate) return false;
@@ -114,6 +116,54 @@ namespace GKStacker
                 freed += container.inventory.RemoveAll(x => x != null && x.value <= 0 && slots.Any(s => ReferenceEquals(s, x)));
             }
             return freed;
+        }
+
+        // ---------------- stockpiles ----------------
+
+        bool _bigDone;
+
+        /// <summary>Earlier versions let logs and stone stack, so taking one from a stockpile handed over the whole stack and putting
+        /// it back multiplied it. Split those stacks into single pieces again, up to what the stockpile can hold.</summary>
+        void RepairStockpiles()
+        {
+            if (!MainGame.game_started || MainGame.me?.player == null) { _bigDone = false; return; }
+            if (_bigDone || !_applied) return;
+            _bigDone = true;
+            try
+            {
+                var held = MainGame.me.player_char?.GetOverheadItem();
+                if (held != null && IsBig(held) && held.value > 1) { Log.LogInfo("Carried " + held.id + " held " + held.value + ", now 1."); held.value = 1; }
+
+                foreach (var w in WorldMap.objs.ToList())
+                {
+                    if (w == null || w.obj_def == null || w.is_player || w.data?.inventory == null) continue;
+                    var inv = w.data.inventory;
+                    if (!inv.Any(i => i != null && IsBig(i) && i.value > 1)) continue;
+                    int limit = StockpileLimit(w), had = 0, kept = 0;
+                    var fixedUp = new List<Item>();
+                    foreach (var i in inv)
+                    {
+                        if (i == null || !IsBig(i)) { fixedUp.Add(i); continue; }
+                        had += i.value;
+                        for (int n = 0; n < i.value && kept < limit; n++, kept++) fixedUp.Add(new Item(i) { value = 1 });
+                    }
+                    inv.Clear();
+                    inv.AddRange(fixedUp);
+                    w.Redraw(true);
+                    Log.LogInfo(w.obj_id + " " + Where(w) + ": had " + had + " big items in stacks, now " + kept + " single ones.");
+                }
+            }
+            catch (Exception e) { Log.LogWarning("stockpiles: " + e); }
+        }
+
+        static bool IsBig(Item i) => i.definition != null && i.definition.is_big;
+
+        /// <summary>How many the game itself lets a stockpile hold; anything else keeps all it has.</summary>
+        static int StockpileLimit(WorldGameObject w)
+        {
+            bool stockpile = w.obj_id.StartsWith("mf_stones_1") || w.obj_id.StartsWith("mf_timber_1") || w.obj_id.StartsWith("mf_ore_1");
+            if (!stockpile) return int.MaxValue;
+            return Math.Max(1, w.obj_def.can_insert_items_limit > 0 ? w.obj_def.can_insert_items_limit : w.data.inventory_size);
         }
 
         // ---------------- graves ----------------
