@@ -7,6 +7,8 @@ A BepInEx 5 plugin with two inventory quality-of-life changes:
 - **Graves don't wear**: gravestones, fences and sculptures never lose durability, including ones already on graves.
 - **Destroy all**: right-click an item in your inventory and pick **Destroy all (N)** to remove every one of that item, bags included, after one confirmation.
 
+Organs keep their quality when you cut them out of a body. Placeholder brains, hearts and intestines dropped by earlier versions (they could not be picked up) are swapped for real ones.
+
 Items already sitting in separate slots are merged into stacks when you open your inventory.
 If you remove the mod later, stacks of normally unstackable items stay as they are in your save.
 

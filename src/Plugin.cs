@@ -38,6 +38,7 @@ namespace GKStacker
 
         void Update()
         {
+            RepairBrokenDrops();
             if (!CfgStacking.Value) return;
             var gb = GameBalance.me;
             if (!_applied && gb != null && gb.items_data != null && gb.items_data.Count > 0)
@@ -81,7 +82,7 @@ namespace GKStacker
             if (t < 0 || t >= 10000) return false;
             if (t >= 1 && t <= 13) return false;               // tools, weapons, torch, hand, armour
             if (t == 20 || t == 60 || t == 61) return false;    // sermons, rats, rat buffs
-            if (t == 200 || t == 280 || t == 300) return false; // whole bodies, souls, zombie workers
+            if (t == 200 || t == 271 || t == 280 || t == 300) return false; // whole bodies, souls (in a body or out), zombie workers
             return true;
         }
         public static bool IsGrave(ItemDefinition d) { int t = (int)d.type; return t >= 101 && t <= 103; }
@@ -112,6 +113,68 @@ namespace GKStacker
                 freed += container.inventory.RemoveAll(x => x != null && x.value <= 0 && slots.Any(s => ReferenceEquals(s, x)));
             }
             return freed;
+        }
+
+        // ---------------- repair ----------------
+
+        static readonly string[] LostOrgans = { "brain", "heart", "intestine" };
+        float _nextRepair;
+
+        /// <summary>Earlier versions made the autopsy drop "brain", "heart" and "intestine" placeholders the game has no item for,
+        /// so they couldn't be picked up. Swap any on the ground for a real organ (one red, one white skull).</summary>
+        void RepairBrokenDrops()
+        {
+            if (!MainGame.game_started || MainGame.me?.player == null) { _nextRepair = 0f; return; }
+            if (_nextRepair == 0f) { _nextRepair = Time.unscaledTime + 5f; return; }
+            if (Time.unscaledTime < _nextRepair) return;
+            _nextRepair = Time.unscaledTime + 10f;
+            try
+            {
+                foreach (var d in DropsList.me.drops.Where(x => x != null && !x.is_collected && x.res?.id != null).ToList())
+                {
+                    string good = RealId(d.res.id);
+                    if (good == null) continue;
+                    var pos = d.transform.position;
+                    string bad = d.res.id;
+                    int n = Math.Max(1, d.res.value);
+                    if (DropResGameObject.Drop(pos, new Item(good, n), MainGame.me.world_root, Direction.IgnoreDirection, 1f, -1, true, true) == null) continue;
+                    WorldMap.OnDropItemRemoved(d.res);
+                    d.DestroyLinkedHint();
+                    d.is_collected = true; // the game's drop list destroys it on its next update
+                    Log.LogInfo("Repaired a dropped " + bad + " -> " + good + ".");
+                }
+            }
+            catch (Exception e) { Log.LogWarning("repair: " + e.Message); }
+        }
+
+        /// <summary>The real item a broken id stands for, or null when the id is fine (or unknown).</summary>
+        static string RealId(string id)
+        {
+            if (!LostOrgans.Contains(id)) return null;
+            string good = id + ":" + id + "_1_1";
+            if (GameBalance.me.GetDataOrNull<ItemDefinition>(id) != null) return null;
+            return GameBalance.me.GetDataOrNull<ItemDefinition>(good) != null ? good : null;
+        }
+    }
+
+    /// <summary>The game only remembers which organ is being cut out when that item doesn't stack; otherwise it drops a
+    /// placeholder that isn't a real item. Tell it the organ doesn't stack while the extraction starts.</summary>
+    [HarmonyPatch(typeof(CraftComponent), "CraftReally")]
+    static class KeepExtractedOrgan
+    {
+        static void Prefix(CraftDefinition craft, ref Item try_use_particular_item, out ItemDefinition __state)
+        {
+            __state = null;
+            var d = try_use_particular_item?.definition;
+            if (d == null || craft == null || !craft.IsBodyPartExtractionCraft() || !Plugin.Patched.Contains(d.id)) return;
+            if (try_use_particular_item.value > 1) try_use_particular_item = new Item(try_use_particular_item) { value = 1 }; // one cut, one organ
+            d.stack_count = 1;
+            __state = d;
+        }
+
+        static void Finalizer(ItemDefinition __state)
+        {
+            if (__state != null) __state.stack_count = Plugin.CfgStack.Value;
         }
     }
 
