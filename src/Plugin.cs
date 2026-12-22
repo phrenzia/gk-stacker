@@ -39,6 +39,7 @@ namespace GKStacker
         void Update()
         {
             RepairBrokenDrops();
+            RepairGraves();
             if (!CfgStacking.Value) return;
             var gb = GameBalance.me;
             if (!_applied && gb != null && gb.items_data != null && gb.items_data.Count > 0)
@@ -115,6 +116,77 @@ namespace GKStacker
             return freed;
         }
 
+        // ---------------- graves ----------------
+
+        bool _gravesDone;
+        float _gravesAt;
+
+        /// <summary>Once per load: put right every grave that earlier versions left in a muddle, and log how each one scores.</summary>
+        void RepairGraves()
+        {
+            if (!MainGame.game_started || MainGame.me?.player == null) { _gravesDone = false; _gravesAt = 0f; return; }
+            if (_gravesDone) return;
+            if (_gravesAt == 0f) { _gravesAt = Time.unscaledTime + 5f; return; }
+            if (Time.unscaledTime < _gravesAt) return;
+            _gravesDone = true;
+            try
+            {
+                int graves = 0, repaired = 0;
+                foreach (var w in WorldMap.objs.ToList())
+                {
+                    if (!IsGraveObject(w)) continue;
+                    repaired += FixGrave(w);
+                    var body = w.GetBodyFromInventory();
+                    var parts = w.data.inventory.Where(x => x?.definition != null && IsGrave(x.definition)).ToList();
+                    if (body == null && parts.Count == 0) continue;
+                    graves++;
+                    int red = 0, white = 0, usable = 0;
+                    body?.GetBodySkulls(out red, out white, out usable);
+                    Log.LogInfo("Grave " + Where(w) + ": scores " + w.quality + "; body " + (body == null ? "none" : red + " red, " + usable + "/" + white + " white")
+                        + string.Concat(parts.Select(i => ", " + i.id + " = " + i.GetItemQuality())));
+                }
+                Log.LogInfo("Checked " + graves + " graves, repaired " + repaired + " parts.");
+            }
+            catch (Exception e) { Log.LogWarning("graves: " + e); }
+        }
+
+        static bool IsGraveObject(WorldGameObject w) =>
+            w != null && w.obj_def != null && w.obj_def.quality_type == ObjectDefinition.QualityType.Grave && w.data?.inventory != null;
+
+        static string Where(WorldGameObject w) => "(" + Mathf.RoundToInt(w.transform.position.x) + ", " + Mathf.RoundToInt(w.transform.position.y) + ")";
+
+        /// <summary>Story graves elsewhere (such as Bella's) come with unbuilt parts that belong there, so only the player's own yard is cleared.</summary>
+        static bool InChurchyard(WorldGameObject w) => w.GetMyWorldZone()?.id == "graveyard";
+
+
+        /// <summary>Parts placed from a stack by earlier versions could hold a wrong count: with none they scored nothing, and with
+        /// several, removing one left the rest behind, so the slot stayed taken. Returns how many parts were put right.</summary>
+        public static int FixGrave(WorldGameObject w)
+        {
+            if (!IsGraveObject(w)) return 0;
+            int n = 0;
+            bool working = w.components?.craft != null && w.components.craft.is_crafting; // a part being placed or removed right now
+            foreach (var i in w.data.inventory.Where(x => x?.definition != null && IsGrave(x.definition)).ToList())
+            {
+                // the game marks a part as built when it's finished and clears that the moment its removal starts,
+                // so an unbuilt part nobody is working on was already handed back to the player
+                if (!working && w.GetParam(i.id) < 1f && InChurchyard(w))
+                {
+                    w.data.inventory.RemoveAll(x => ReferenceEquals(x, i));
+                    Log.LogInfo("Grave " + Where(w) + ": cleared a leftover " + i.id + ".");
+                    n++;
+                }
+                else if (i.value != 1)
+                {
+                    Log.LogInfo("Grave " + Where(w) + ": " + i.id + " held " + i.value + ", now 1.");
+                    i.value = 1;
+                    n++;
+                }
+            }
+            if (n > 0) w.Redraw(true);
+            return n;
+        }
+
         // ---------------- repair ----------------
 
         static readonly string[] LostOrgans = { "brain", "heart", "intestine" };
@@ -175,6 +247,31 @@ namespace GKStacker
         static void Finalizer(ItemDefinition __state)
         {
             if (__state != null) __state.stack_count = Plugin.CfgStack.Value;
+        }
+    }
+
+    /// <summary>The game puts the very item you picked into the grave or body. With stacks that would be the whole stack, shared with
+    /// the inventory: the grave part's worth then changed with the stack, and inserting one organ used up all of them. Hand over a single piece.</summary>
+    [HarmonyPatch(typeof(CraftComponent), "CraftReally")]
+    static class PlaceOnePiece
+    {
+        static void Prefix(CraftDefinition craft, ref Item try_use_particular_item)
+        {
+            var d = try_use_particular_item?.definition;
+            if (d == null || craft == null || !Plugin.Patched.Contains(d.id)) return;
+            if (craft.transfer_needs_to_wgo || craft.IsBodyPartInsertionCraft())
+                try_use_particular_item = new Item(try_use_particular_item) { value = 1 };
+        }
+    }
+
+    /// <summary>Put a grave right before its window reads what's in it.</summary>
+    [HarmonyPatch(typeof(GraveGUI), nameof(GraveGUI.Open), typeof(WorldGameObject))]
+    static class FixOnOpen
+    {
+        static void Prefix(WorldGameObject grave_wgo)
+        {
+            try { Plugin.FixGrave(grave_wgo); }
+            catch (Exception e) { Plugin.Log.LogWarning("grave: " + e.Message); }
         }
     }
 
