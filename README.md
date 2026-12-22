@@ -6,7 +6,7 @@ A BepInEx 5 plugin with two inventory quality-of-life changes:
   Tools, weapons, armour and anything that holds contents (bags, crates, whole bodies, souls, zombie workers) are left alone.
 - **Big carried items don't stack**: logs, stone, marble and anything else you carry overhead stay single, because the game moves them one at a time.
 - **Graves don't wear**: gravestones, fences and sculptures never lose durability, including ones already on graves.
-- **Destroy all**: right-click an item in your inventory and pick **Destroy all (N)** to remove every one of that item, bags included, after one confirmation.
+- **Destroy all**: right-click an item in your inventory and pick **Destroy all (N)** to remove every one of that item, bags included, after one confirmation. Tools are left out, so good ones don't go with the broken ones.
 
 Organs keep their quality when you cut them out of a body. Placeholder brains, hearts and intestines dropped by earlier versions (they could not be picked up) are swapped for real ones.
 

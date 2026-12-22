@@ -343,6 +343,15 @@ namespace GKStacker
     static class DestroyAll
     {
         public const string Marker = "gkstacker:";
+        static Item _clicked;
+
+        /// <summary>The item the menu is for. The panel's selected item is a different one when the click was on the tool belt.</summary>
+        [HarmonyPatch(typeof(InventoryGUI), "OnItemPressedItem"), HarmonyPrefix, HarmonyPriority(Priority.First)]
+        static void Remember(Item item) { _clicked = item; }
+
+        /// <summary>Tools go one at a time: "all" would take good ones along with broken ones.</summary>
+        static bool IsTool(ItemDefinition d) => d.equipment_type != ItemDefinition.EquipmentType.None
+            || d.id.StartsWith("chisel:", StringComparison.Ordinal) || d.id.StartsWith("pen:", StringComparison.Ordinal);
 
         [HarmonyPatch(typeof(ContextMenuBubbleGUI), nameof(ContextMenuBubbleGUI.Show), typeof(BubbleWidgetDataOptions), typeof(Vector2), typeof(GJCommons.VoidDelegate)), HarmonyPrefix]
         static void AddOption(BubbleWidgetDataOptions options_data)
@@ -351,9 +360,8 @@ namespace GKStacker
             {
                 if (!Plugin.CfgDestroyAll.Value || options_data == null) return;
                 if (!options_data.options.Any(o => o.name == "destroy")) return; // only the inventory's item menu has "destroy"
-                var inv = GUIElements.me?.inventory;
-                var item = inv?.selected_item;
-                if (item == null || item.IsEmpty() || item.definition == null || item.definition.player_cant_throw_out) return;
+                var item = _clicked;
+                if (item == null || item.IsEmpty() || item.definition == null || item.definition.player_cant_throw_out || IsTool(item.definition)) return;
                 var data = MainGame.me.player.data;
                 int total = data.GetTotalCount(item.id, true);
                 if (total <= 0) return;
