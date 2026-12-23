@@ -8,6 +8,7 @@ A BepInEx 5 plugin with inventory quality-of-life changes:
 - **Graves don't wear**: gravestones, fences and sculptures never lose durability, including ones already on graves.
 - **Destroy all**: right-click an item in your inventory and pick **Destroy all (N)** to remove every one of that item, bags included, after one confirmation. Tools are left out, so good ones don't go with the broken ones.
 - **Stuck loot**: loot that locks on to you but never goes in your bag is picked up after a moment. Loot you have no room for stays put instead of being pushed around, with an "Inventory full" note.
+- **Bags count everywhere**: fishing offers bait and lures from your bags. Picking one particular soul or lure takes that one, and cancelling a craft gives back everything it took from a bag.
 
 Organs keep their quality when you cut them out of a body. Placeholder brains, hearts and intestines dropped by earlier versions (they could not be picked up) are swapped for real ones.
 
@@ -24,6 +25,7 @@ If you remove the mod later, stacks of normally unstackable items stay as they a
 | Stacking.StackSize | 99 | Stack size for items that didn't stack before (2 to 999) |
 | Graves.NoWear | true | Grave parts never wear down (needed for them to stack) |
 | Pickup.FixStuckLoot | true | Finish pickups that got stuck, and say when there is no room |
+| Bags.UseEverywhere | true | Use bait from bags, and take and give back bagged items correctly |
 | DestroyAll.Enabled | true | Show "Destroy all" in the right-click menu |
 | DestroyAll.Confirm | true | Ask before destroying |
 

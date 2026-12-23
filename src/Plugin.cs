@@ -18,7 +18,7 @@ namespace GKStacker
     {
         public static ManualLogSource Log;
         public static ConfigEntry<int> CfgStack;
-        public static ConfigEntry<bool> CfgStacking, CfgDestroyAll, CfgConfirm, CfgNoWear, CfgPickup;
+        public static ConfigEntry<bool> CfgStacking, CfgDestroyAll, CfgConfirm, CfgNoWear, CfgPickup, CfgBags;
 
         bool _applied, _invWasOpen;
         float _nextMerge;
@@ -31,6 +31,7 @@ namespace GKStacker
             CfgStack = Config.Bind("Stacking", "StackSize", 99, new ConfigDescription("Stack size for items that didn't stack before.", new AcceptableValueRange<int>(2, 999)));
             CfgNoWear = Config.Bind("Graves", "NoWear", true, "Gravestones, fences and sculptures never wear down (and so they can stack).");
             CfgPickup = Config.Bind("Pickup", "FixStuckLoot", true, "Pick up loot that follows you without going in your bag, and say so when there is no room for it.");
+            CfgBags = Config.Bind("Bags", "UseEverywhere", true, "Fishing offers bait from your bags too, and items used from bags are taken and given back correctly.");
             CfgDestroyAll = Config.Bind("DestroyAll", "Enabled", true, "Add \"Destroy all\" to the inventory's right-click menu.");
             CfgConfirm = Config.Bind("DestroyAll", "Confirm", true, "Ask before destroying everything.");
             new Harmony("gkstacker.stack").PatchAll();
